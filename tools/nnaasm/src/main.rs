@@ -1,16 +1,27 @@
 #![allow(dead_code)]
-use asm::Bank;
 use clap::{Parser, ValueEnum};
-use libnna::Architecture;
+use libnna::isa::Architecture;
 use std::{
     ffi::OsStr,
     fs,
     io::{self, Read},
     path::Path,
     process,
+    rc::Rc,
 };
 use stderrlog::LogLevelNum;
-mod asm;
+
+use crate::{
+    error::{AsmError, IntoAsmError},
+    include_resolver::resolve_includes,
+    machinecode::memory::Bank,
+    parse::{ctx::ParseContext, source_code::SourceCode},
+};
+mod bin_stats;
+pub mod error;
+pub mod include_resolver;
+pub mod machinecode;
+mod parse;
 
 #[derive(ValueEnum, Clone)]
 enum OutputFormat {
@@ -116,6 +127,15 @@ fn write_bin(input: Vec<Bank>) -> Vec<u8> {
     input.into_iter().flat_map(|b| b.into_iter()).collect()
 }
 
+pub fn assemble(filename: Rc<str>, input: &str, arch: Architecture) -> Result<Vec<Bank>, AsmError> {
+    let mut ctx = ParseContext::new(arch);
+    let mut parsed = SourceCode::parse_from_str(input, &mut ctx)
+        .map_err(|e| e.into_asm_error(&input, filename.clone()))?;
+
+    resolve_includes(&mut parsed, &input, filename.clone())?;
+    Ok(machinecode::generate(parsed).map_err(|cg| cg.into_asm_error(&input, filename.clone()))?)
+}
+
 fn main() {
     let cli = Cli::parse();
     stderrlog::new()
@@ -131,7 +151,7 @@ fn main() {
         die!("Failed to read '{}'\n{}", cli.input, err);
     });
 
-    let output = match asm::assemble(filename.into(), &input_data, cli.arch) {
+    let output = match assemble(filename.into(), &input_data, cli.arch) {
         Ok(out) => out,
         Err(err) => {
             err.print();
@@ -140,10 +160,7 @@ fn main() {
     };
 
     if cli.size {
-        for (i, bank) in asm::codegen::calc_mem_usage(&output, 256)
-            .iter()
-            .enumerate()
-        {
+        for (i, bank) in bin_stats::calc_mem_usage(&output, 256).iter().enumerate() {
             println!("bank {:#x} Using {}/{} bytes", i, bank.start, bank.end);
         }
     }

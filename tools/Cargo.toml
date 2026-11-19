@@ -7,4 +7,4 @@ members = [
 
 [workspace.package]
 authors =["ldev <ldev@ldev.eu.org>"]
-edition = "2021"
+edition = "2024"

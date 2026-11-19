@@ -12,3 +12,5 @@ log = {version="0.4.21"}
 clap = { version = "4.5.3", features = ["derive"] }
 libnna = {path="../libnna", features=["clap"]}
 stderrlog={version="0.6.0"}
+starryparse="1.0.1"
+thiserror="2.0.21"
