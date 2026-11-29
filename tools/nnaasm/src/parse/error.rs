@@ -1,4 +1,3 @@
-use std::rc::Rc;
 
 use libnna::insargs::InsArgDesc;
 use starryparse::Spanned;
@@ -6,7 +5,6 @@ use thiserror::Error;
 
 use crate::{
     error::{AsmError, IntoAsmError},
-    parse::source_code,
     source_code::SourceCode,
 };
 
