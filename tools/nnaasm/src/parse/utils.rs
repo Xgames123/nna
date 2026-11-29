@@ -120,6 +120,28 @@ pub fn intersect_spans(me: Span, other: Span) -> Option<Span> {
     Some((start..end).into())
 }
 
+pub trait ConvexSpan {
+    /// Computes the span that contains all spans of the iterator. If the iterator is empty returns
+    /// None
+    fn convex_span(self) -> Option<Span>;
+}
+impl<I: IntoIterator<Item = Span>> ConvexSpan for I {
+    fn convex_span(self) -> Option<Span> {
+        let mut iter = self.into_iter();
+        let first_span = iter.next()?;
+        let mut convex_hull = first_span;
+        for span in iter {
+            if convex_hull.start() > span.start() {
+                convex_hull = Span::from(span.start()..convex_hull.end());
+            }
+            if convex_hull.end() < span.end() {
+                convex_hull = Span::from(convex_hull.start()..span.end());
+            }
+        }
+        Some(convex_hull)
+    }
+}
+
 #[cfg(test)]
 mod test {
     use starryparse::Parser;

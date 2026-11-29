@@ -42,7 +42,7 @@ impl Display for AsmError {
                 )
                 .collect();
 
-        Annotation::write_all(f, &styled_annotations, 3)?;
+        Annotation::write_all(f, &styled_annotations)?;
         Ok(())
     }
 }
@@ -65,7 +65,7 @@ impl IntoAsmError for Spanned<std::io::Error> {
 #[cfg(test)]
 mod test {
     use crate::diagnostic_rendering::annotation::Annotation;
-    use crate::diagnostic_rendering::ansii::{BOLD, COLOR_BLUE, COLOR_RED, RESET};
+    use crate::diagnostic_rendering::ansii::{BOLD, COLOR_BLUE, COLOR_CYAN, COLOR_RED, RESET};
     use crate::error::AsmError;
     use crate::source_code::SourceCode;
     use starryparse::Span;
@@ -78,6 +78,10 @@ test3
 test4
 test5
 test6
+test7
+test8
+test9
+test10
 ";
         SourceCode::new("test".into(), code.into())
     }
@@ -92,6 +96,12 @@ test6
         let expected = expected.into();
         println!("Expect:\n{}", &expected);
         println!("Got:\n{}", &err);
+
+        let expected_no_esc = expected.replace("\x1b", "<ESC>");
+        let got_no_esc = expected.replace("\x1b", "<ESC>");
+
+        println!("Expect:\n{}", &expected_no_esc);
+        println!("Got:\n{}", &got_no_esc);
 
         assert_eq!(err.to_string(), expected);
     }
@@ -109,6 +119,23 @@ test6
 "
         );
         assert_basic_error(code(), 15..25, expect);
+    }
+
+    #[test]
+    fn multiline() {
+        let expect = format!(
+            "{COLOR_RED}{BOLD}error:{RESET}
+{COLOR_BLUE}{BOLD}-->{RESET} test
+{COLOR_BLUE}  {BOLD}|{RESET} 
+{COLOR_BLUE}1 {BOLD}|{RESET} prev line
+{COLOR_BLUE}2 {BOLD}|{RESET} test I am wrong something
+{COLOR_BLUE}  {BOLD}|{RESET}      {COLOR_RED}^^^^^^^^^^^^^^^^^^^^ wrong{RESET}
+{COLOR_BLUE}3 {BOLD}|{RESET} test2
+{COLOR_BLUE}  {BOLD}|{RESET} {COLOR_RED}^^^^^ wrong{RESET}
+{COLOR_BLUE}4 {BOLD}|{RESET} test3
+"
+        );
+        assert_basic_error(code(), 15..41, expect);
     }
 
     #[test]
@@ -133,6 +160,7 @@ test6
 {COLOR_BLUE}{BOLD}-->{RESET} test
 {COLOR_BLUE}  {BOLD}|{RESET} 
 {COLOR_BLUE}1 {BOLD}|{RESET} prev line
+{COLOR_BLUE}  {BOLD}|{RESET} {COLOR_CYAN}--- because of this{RESET}
 {COLOR_BLUE}2 {BOLD}|{RESET} test I am wrong something
 {COLOR_BLUE}  {BOLD}|{RESET} {COLOR_RED}^^^ wrong{RESET}
 {COLOR_BLUE}3 {BOLD}|{RESET} test2
@@ -149,24 +177,81 @@ test6
         assert_error(err, expect);
     }
 
-    //#[test]
+    #[test]
     fn context_annotation_same_file_same_view() {
+        let expect = format!(
+            "{COLOR_RED}{BOLD}error:{RESET}
+{COLOR_BLUE}{BOLD}-->{RESET} test
+{COLOR_BLUE}  {BOLD}|{RESET} 
+{COLOR_BLUE}2 {BOLD}|{RESET} test I am wrong something
+{COLOR_BLUE}3 {BOLD}|{RESET} test2
+{COLOR_BLUE}  {BOLD}|{RESET} {COLOR_RED}^^^^^ test2{RESET}
+{COLOR_BLUE}4 {BOLD}|{RESET} test3
+{COLOR_BLUE}5 {BOLD}|{RESET} test4
+{COLOR_BLUE}6 {BOLD}|{RESET} test5
+{COLOR_BLUE}  {BOLD}|{RESET} {COLOR_CYAN}----- test5{RESET}
+{COLOR_BLUE}7 {BOLD}|{RESET} test6
+"
+        );
+        let source_code = code();
+        let mut err = AsmError::new(source_code.clone(), Span::from(36..41), "test2".into());
+        err.add_context_annotation(Annotation::new(
+            source_code,
+            Span::from(54..59),
+            "test5".into(),
+        ));
+        assert_error(err, expect);
+    }
+
+    #[test]
+    fn context_annotation_same_file_different_view() {
         let expect = format!(
             "{COLOR_RED}{BOLD}error:{RESET}
 {COLOR_BLUE}{BOLD}-->{RESET} test
 {COLOR_BLUE}  {BOLD}|{RESET} 
 {COLOR_BLUE}1 {BOLD}|{RESET} prev line
 {COLOR_BLUE}2 {BOLD}|{RESET} test I am wrong something
-{COLOR_BLUE}  {BOLD}|{RESET} {COLOR_RED}^^^ wrong{RESET}
+{COLOR_BLUE}  {BOLD}|{RESET} {COLOR_RED}^^^^ test{RESET}
 {COLOR_BLUE}3 {BOLD}|{RESET} test2
+{COLOR_BLUE}{BOLD}...{RESET}
+{COLOR_BLUE}6 {BOLD}|{RESET} test5
+{COLOR_BLUE}7 {BOLD}|{RESET} test6
+{COLOR_BLUE}  {BOLD}|{RESET} {COLOR_CYAN}----- test6{RESET}
+{COLOR_BLUE}8 {BOLD}|{RESET} test7
 "
         );
         let source_code = code();
-        let mut err = AsmError::new(source_code.clone(), Span::from(30..31), "test2".into());
+        let mut err = AsmError::new(source_code.clone(), Span::from(10..14), "test".into());
         err.add_context_annotation(Annotation::new(
             source_code,
-            Span::from(50..53),
-            "test5".into(),
+            Span::from(60..65),
+            "test6".into(),
+        ));
+        assert_error(err, expect);
+    }
+
+    #[test]
+    fn gutter_size_increase_on_second_annotation() {
+        let expect = format!(
+            "{COLOR_RED}{BOLD}error:{RESET}
+{COLOR_BLUE}{BOLD}-->{RESET} test
+{COLOR_BLUE}   {BOLD}|{RESET} 
+{COLOR_BLUE}1  {BOLD}|{RESET} prev line
+{COLOR_BLUE}   {BOLD}|{RESET} {COLOR_RED}^^^ start{RESET}
+{COLOR_BLUE}2  {BOLD}|{RESET} test I am wrong something
+{COLOR_BLUE}{BOLD}...{RESET}
+{COLOR_BLUE}9  {BOLD}|{RESET} test8
+{COLOR_BLUE}10 {BOLD}|{RESET} test9
+{COLOR_BLUE}   {BOLD}|{RESET} {COLOR_CYAN}----- test9{RESET}
+{COLOR_BLUE}11 {BOLD}|{RESET} test10
+"
+        );
+        let source_code = code();
+        let mut err = AsmError::new(source_code.clone(), Span::from(0..3), "start".into());
+        err.add_context_annotation(Annotation::new(
+            source_code,
+            Span::from(78..83),
+            "test9".into(),
         ));
         assert_error(err, expect);
     }
