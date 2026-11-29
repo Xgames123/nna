@@ -5,10 +5,11 @@ use crate::parse::{
 };
 use starryparse::{Parser, Spanned};
 
-pub struct SourceCode {
+#[derive(PartialEq, Eq, Debug)]
+pub struct CodeModule {
     items: Vec<Spanned<Item>>,
 }
-impl SourceCode {
+impl CodeModule {
     pub fn parse_from_str(str: &str, ctx: &mut ParseContext) -> Result<Self> {
         Self::parse(&mut Parser::new(str), ctx)
     }
@@ -18,12 +19,19 @@ impl SourceCode {
 
         let mut parsed_instructions = false;
         while let Some(item) = Item::parse(parser, ctx)? {
-            if matches!(item.inner, Item::Arch(_)) && parsed_instructions {
-                return Err(Spanned::new(ParseError::ArchAfterInstruction, item.span));
-            }
-            if matches!(item.inner, Item::Instruction(_)) {
-                parsed_instructions = true;
-            }
+            match item.inner {
+                Item::Arch(arch) => {
+                    if parsed_instructions {
+                        return Err(Spanned::new(ParseError::ArchAfterInstruction, item.span));
+                    } else {
+                        ctx.current_arch = arch;
+                    }
+                }
+                Item::Instruction(_) => {
+                    parsed_instructions = true;
+                }
+                _ => {}
+            };
             items.push(item);
         }
         Ok(Self { items })

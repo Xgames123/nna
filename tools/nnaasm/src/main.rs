@@ -7,7 +7,6 @@ use std::{
     io::{self, Read},
     path::Path,
     process,
-    rc::Rc,
 };
 use stderrlog::LogLevelNum;
 
@@ -15,13 +14,16 @@ use crate::{
     error::{AsmError, IntoAsmError},
     include_resolver::resolve_includes,
     machinecode::memory::Bank,
-    parse::{ctx::ParseContext, source_code::SourceCode},
+    parse::{ctx::ParseContext, source_code::CodeModule},
+    source_code::SourceCode,
 };
 mod bin_stats;
+pub mod diagnostic_rendering;
 pub mod error;
 pub mod include_resolver;
 pub mod machinecode;
 mod parse;
+pub mod source_code;
 
 #[derive(ValueEnum, Clone)]
 enum OutputFormat {
@@ -59,13 +61,13 @@ struct Cli {
     format: OutputFormat,
 }
 
-fn get_input_data(path: &str) -> io::Result<(Box<str>, String)> {
+fn get_input_data(path: &str) -> io::Result<SourceCode> {
     if path == "-" {
         println!("Reading program from stdin...");
         let mut str = String::new();
         let mut stdin = io::stdin();
         stdin.read_to_string(&mut str)?;
-        Ok(("stdin".into(), str))
+        Ok(SourceCode::new("stdin".into(), str.into()))
     } else {
         let can_path = std::fs::canonicalize(&path)?;
         let filename = can_path
@@ -75,7 +77,7 @@ fn get_input_data(path: &str) -> io::Result<(Box<str>, String)> {
             .unwrap_or("unknown_file")
             .into();
         let str = fs::read_to_string(can_path)?;
-        Ok((filename, str))
+        Ok(SourceCode::new(filename, str.into()))
     }
 }
 
@@ -127,13 +129,13 @@ fn write_bin(input: Vec<Bank>) -> Vec<u8> {
     input.into_iter().flat_map(|b| b.into_iter()).collect()
 }
 
-pub fn assemble(filename: Rc<str>, input: &str, arch: Architecture) -> Result<Vec<Bank>, AsmError> {
+pub fn assemble(source_code: SourceCode, arch: Architecture) -> Result<Vec<Bank>, AsmError> {
     let mut ctx = ParseContext::new(arch);
-    let mut parsed = SourceCode::parse_from_str(input, &mut ctx)
-        .map_err(|e| e.into_asm_error(&input, filename.clone()))?;
+    let mut parsed = CodeModule::parse_from_str(&source_code.code, &mut ctx)
+        .map_err(|e| e.into_asm_error(source_code.clone()))?;
 
-    resolve_includes(&mut parsed, &input, filename.clone())?;
-    Ok(machinecode::generate(parsed).map_err(|cg| cg.into_asm_error(&input, filename.clone()))?)
+    resolve_includes(&mut parsed, source_code.clone())?;
+    Ok(machinecode::generate(parsed).map_err(|cg| cg.into_asm_error(source_code.clone()))?)
 }
 
 fn main() {
@@ -147,14 +149,14 @@ fn main() {
 
     let output_file = Path::new(&cli.output);
 
-    let (filename, input_data) = get_input_data(&cli.input).unwrap_or_else(|err: io::Error| {
+    let source_code = get_input_data(&cli.input).unwrap_or_else(|err: io::Error| {
         die!("Failed to read '{}'\n{}", cli.input, err);
     });
 
-    let output = match assemble(filename.into(), &input_data, cli.arch) {
+    let output = match assemble(source_code, cli.arch) {
         Ok(out) => out,
         Err(err) => {
-            err.print();
+            eprintln!("{}", err);
             process::exit(1);
         }
     };

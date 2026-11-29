@@ -1,9 +1,12 @@
-use starryparse::{Parser, Span, Spanned};
+use starryparse::{ParseResult, Parser, Span, Spanned};
 
 pub fn skip_whitespace_and_comments(parser: &mut Parser<'_>, multiline: bool) {
-    parser.take_until_or_end(|c: char| !c.is_whitespace() && (c != '\n' || multiline));
+    parser.take_until_or_end(|c: char| !c.is_whitespace() && c != '\n');
     if parser.peek_char() == Some(';') {
         parser.take_until_or_end(|c| c == '\n');
+    }
+    if parser.peek_char() == Some('\n') && multiline {
+        skip_whitespace_and_comments(parser, multiline);
     }
 }
 
@@ -43,24 +46,96 @@ impl<T> AsSpanned for T {
         Spanned::new(self, span)
     }
 }
-
-pub struct SpanTracker<'a, 'c> {
-    parser: &'a Parser<'c>,
-    start: usize,
+pub trait ParserExt {
+    fn track_span<F: FnOnce(&mut Self) -> R, R>(&mut self, f: F) -> Spanned<R>;
 }
-impl<'a, 'c> SpanTracker<'a, 'c> {
-    pub fn begin(parser: &'a Parser<'c>) -> Self {
-        Self {
-            start: parser.span().start(),
-            parser: parser,
-        }
+impl<'c> ParserExt for Parser<'c> {
+    /// Runs the provided closure and returns a span that tracks the change the parser has made
+    /// after running the closure.
+    fn track_span<F: FnOnce(&mut Self) -> R, R>(&mut self, f: F) -> Spanned<R> {
+        let begin = self.span().start();
+        let result = f(self);
+        let end = self.span().start();
+
+        result.spanned(Span::from(begin..end))
+    }
+}
+
+pub trait SpannedResultExt<T, E> {
+    fn transpose(self) -> Result<Spanned<T>, Spanned<E>>;
+
+    fn transpose_ok(self) -> Result<Spanned<T>, E>;
+    fn transpose_err(self) -> Result<T, Spanned<E>>;
+}
+
+impl<T, E> SpannedResultExt<T, E> for Spanned<Result<T, E>> {
+    /// Transposes a `Spanned` `Result` to a `Result` with a `Spanned` `Err` and `Ok` variant
+    fn transpose(self) -> Result<Spanned<T>, Spanned<E>> {
+        let Spanned { span, inner } = self;
+        inner.map(|t| t.spanned(span)).map_err(|e| e.spanned(span))
     }
 
-    pub fn end(self) -> Span {
-        (self.start..self.parser.span().start()).into()
+    /// Transposes a `Spanned` `Result` to a `Result` with a `Spanned` `Ok` variant
+    fn transpose_ok(self) -> Result<Spanned<T>, E> {
+        let Spanned { span, inner } = self;
+        inner.map(|t| t.spanned(span))
     }
+    /// Transposes a `Spanned` `Result` to a `Result` with a `Spanned` `Err` variant
+    fn transpose_err(self) -> Result<T, Spanned<E>> {
+        let Spanned { span, inner } = self;
+        inner.map_err(|t| t.spanned(span))
+    }
+}
 
-    pub fn end_and_wrap<T>(self, t: T) -> Spanned<T> {
-        Spanned::new(t, self.end())
+pub trait SpannedOptionExt<T> {
+    fn transpose(self) -> Option<Spanned<T>>;
+}
+
+impl<T> SpannedOptionExt<T> for Spanned<Option<T>> {
+    /// Transposes a `Spanned` `Option` an option of a `Spanned` T
+    fn transpose(self) -> Option<Spanned<T>> {
+        let Spanned { span, inner } = self;
+        inner.map(|t| t.spanned(span))
+    }
+}
+
+pub trait SpannedParseResult<T, E> {
+    /// Transposes a `Spanned` `ParseResult` to a `ParseResult` with a `Spanned` `Ok(Some())` variant
+    fn transpose_parse_result(self) -> ParseResult<Spanned<T>, E>;
+}
+
+impl<T, E> SpannedParseResult<T, E> for Spanned<ParseResult<T, E>> {
+    /// Transposes a `Spanned` `ParseResult` to a `ParseResult` with a `Spanned` `Ok(Some())` variant
+    fn transpose_parse_result(self) -> ParseResult<Spanned<T>, E> {
+        self.transpose_ok().map(|o| o.transpose())
+    }
+}
+
+pub fn intersect_spans(me: Span, other: Span) -> Option<Span> {
+    let start = me.start().max(other.start());
+    let end = me.end().min(other.end());
+    if end < start {
+        return None;
+    }
+    Some((start..end).into())
+}
+
+#[cfg(test)]
+mod test {
+    use starryparse::Parser;
+
+    #[test]
+    fn skip_whitespace_and_comments() {
+        let mut p = Parser::new("\n \n  hello");
+        super::skip_whitespace_and_comments(&mut p, true);
+        assert_eq!(p.str(), "hello", "normal whitespace");
+
+        let mut p = Parser::new("hello");
+        super::skip_whitespace_and_comments(&mut p, true);
+        assert_eq!(p.str(), "hello", "no whitespace");
+
+        let mut p = Parser::new("; i am comment\nhello");
+        super::skip_whitespace_and_comments(&mut p, true);
+        assert_eq!(p.str(), "hello", "comment");
     }
 }

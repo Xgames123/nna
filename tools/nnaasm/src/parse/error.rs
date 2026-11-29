@@ -4,11 +4,16 @@ use libnna::insargs::InsArgDesc;
 use starryparse::Spanned;
 use thiserror::Error;
 
-use crate::error::{AsmError, IntoAsmError};
+use crate::{
+    error::{AsmError, IntoAsmError},
+    parse::source_code,
+    source_code::SourceCode,
+};
 
 pub type Result<T, E = Spanned<ParseError>> = std::result::Result<T, E>;
+pub type ParseResult<T, E = Spanned<ParseError>> = starryparse::ParseResult<T, E>;
 
-#[derive(Debug, Error, PartialEq, Eq)]
+#[derive(Debug, Error, PartialEq, Eq, Clone)]
 pub enum ParseError {
     #[error("Expected an {0} bit literal value")]
     ExpectedLiteralNumber(usize),
@@ -17,7 +22,9 @@ pub enum ParseError {
 
     #[error("Expected an {0} bit value")]
     ExpectedValue(usize),
-    #[error("No value provided for the '{0}' parameter. Read the docs for more info about this instruction")]
+    #[error(
+        "No value provided for the '{0}' parameter. Read the docs for more info about this instruction"
+    )]
     ExpectedInstructionArg(InsArgDesc),
 
     #[error("Expected constant argument '{0}' Possible values are: {1:?}")]
@@ -49,10 +56,14 @@ pub enum ParseError {
 
     #[error("Unknown compiler directive")]
     UnknownDirective,
-    #[error("No value provided for the '{0}' parameter. Read the docs for more info about this compiler directive")]
+    #[error(
+        "No value provided for the '{0}' parameter. Read the docs for more info about this compiler directive"
+    )]
     ExpectedDirectiveArg(&'static str),
 
-    #[error("A full size ref can only be used for 8 bit values. Use .low or .high suffix to get a partial reference to the low or high part.")]
+    #[error(
+        "A full size ref can only be used for 8 bit values. Use .low or .high suffix to get a partial reference to the low or high part."
+    )]
     RefDoesntFit,
     #[error("Partial label refs can only be used for 4 bit values.")]
     PartialRefDoesntFit,
@@ -62,12 +73,7 @@ pub enum ParseError {
 }
 
 impl IntoAsmError for Spanned<ParseError> {
-    fn into_asm_error<'a>(self, code: &'a str, filename: Rc<str>) -> AsmError<'a> {
-        AsmError {
-            filename,
-            code,
-            span: self.span,
-            message: self.to_string(),
-        }
+    fn into_asm_error(self, source_code: SourceCode) -> AsmError {
+        AsmError::new(source_code, self.span, self.to_string())
     }
 }

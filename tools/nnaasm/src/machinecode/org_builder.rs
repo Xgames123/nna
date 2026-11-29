@@ -1,6 +1,9 @@
 use starryparse::{Span, Spanned};
 
-use crate::machinecode::{error::MachineCodeError, memory::Bank, org::Org};
+use crate::{
+    machinecode::{error::MachineCodeError, memory::Bank, org::Org},
+    parse::utils::AsSpanned,
+};
 
 pub struct OrgBuilder {
     span: Span,
@@ -35,8 +38,8 @@ impl OrgBuilder {
     pub fn write(
         &mut self,
         bin: &mut Bank,
-        orgs: &[Org],
-    ) -> Result<Org, Spanned<MachineCodeError>> {
+        orgs: &[Spanned<Org>],
+    ) -> Result<Spanned<Org>, Spanned<MachineCodeError>> {
         if self.start_addr as usize + self.data.len() >= bin.len() {
             return Err(Spanned::new(
                 MachineCodeError::OrgOutOfBounds(self.data.len()),
@@ -52,7 +55,7 @@ impl OrgBuilder {
             }
             if other_org.overlap(org) {
                 return Err(Spanned::new(
-                    MachineCodeError::OrgOverlap(org, *other_org),
+                    MachineCodeError::OrgOverlap(org, other_org.clone()),
                     self.span.clone(),
                 ));
             }
@@ -61,6 +64,6 @@ impl OrgBuilder {
         for (i, nib) in self.data.iter().enumerate() {
             bin[org.start_addr() as usize + i] = *nib;
         }
-        Ok(org)
+        Ok(org.spanned(self.span))
     }
 }

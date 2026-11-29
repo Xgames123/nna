@@ -4,6 +4,7 @@ if ! type nnaasm > /dev/null ; then
   exit 1
 fi
 
+cd $(dirname $0)
 
 mkdir -p bin
 for file in *.asm ; do

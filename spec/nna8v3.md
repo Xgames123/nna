@@ -6,10 +6,10 @@ An 8 bit general purpose processor optimized for area and for tapeout at [tinyta
 
 Variants differ in the peripherals available. Multiple variant tags can be combined. For example nna8v3**us** has both the SPI and UART peripherals.
 
-| variant     | description                            |
-| ----------- | -------------------------------------- |
-| nna8v3**s** | Has a memory mapped SPI port available |
-| nna8v3**u** | Has a memory mapped UART available     |
+| variant     | description                                            |
+| ----------- | ------------------------------------------------------ |
+| nna8v3**s** | Has a user accessible memory mapped SPI port available |
+| nna8v3**u** | Has a memory mapped UART available                     |
 
 # Memory
 
@@ -52,8 +52,8 @@ All banks are executable. Switching the executing bank can be done using the mpb
 
 See [IO section](#IO) for more information about IO registers
 
-> [!NOTE] Unmapped IO access
-> Writes to unmapped addresses on the IO bank wil write to void and reads will result in zero
+> [!NOTE]
+> Data written to unmapped addresses will be lost and reads will always return zero
 
 # Flags
 
@@ -65,18 +65,20 @@ See [IO section](#IO) for more information about IO registers
 
 An interrupt can be triggered by the `brk` instruction or by pulling the INT line low when hardware interrupts are enabled.
 
-The interrupt handler is responsible for restoring the state of the processor to before the interrupt when exiting the handler. (Apart from the _r0_ register)
-
 When an interrupt is triggered the followed will happen in order.
 
 1. The value of _pc_ and _r0_ will be saved in _pcr_ and _r0r_ respectively
 2. The processor will jump to address 0x7F00
 3. The processor will enter interrupt mode. While in interrupt mode _pb_ will be shadowed to 0.
 
-When an `rfi` instruction is encountered the processor will return from the interrupt.
+> [!IMPORTANT]
+> The _r0_ and _pc_ registers are the **only** state that will be restored by the hardware.
+> The **user provided interrupt handler** is responsible for restoring all other state when exiting the interrupt.
+
+An `rfi` instruction is used to return from the interrupt. When this instruction is encountered the following will happen:
 
 1. Interrupt mode is exited.
-2. _pc_ and _r0_ are set to _pcr_ and _r0r_ respectively. This causes a jump to the original address where the interrupt had been fired.
+2. _pc_ and _r0_ are restored. This causes a jump to the original address where the interrupt had been fired.
 
 # Registers
 
@@ -181,12 +183,12 @@ These instructions will be converted to a real instruction by the assembler
 
 | name | conversion                                     |
 | ---- | ---------------------------------------------- |
-| jr   | `jf` or `jb`depending on the label argument    |
-| brs  | `bfs` or `bbs` depending on the label argument |
-| brr  | `bfr` or `bbr` depending on the label argument |
-| clf  | `nop`                                          |
+| .jr  | `jf` or `jb`depending on the label argument    |
+| .brs | `bfs` or `bbs` depending on the label argument |
+| .brr | `bfr` or `bbr` depending on the label argument |
+| .clf | `nop`                                          |
 
-## sin {ins} {ins}
+## `sin {ins} {ins}`
 
 Run the sub instruction {ins}
 
@@ -200,7 +202,7 @@ Run the sub instruction {ins}
 | mpb      | [bank] | 10   | Move [bank] into the _pb_ register and reset _pc_ to zero                                          | -      | -    | r w(pb) |
 | mdb      | [bank] | 11   | Move [bank] into the _db_ register                                                                 | -      | -    | r w(db) |
 
-## jrc {flip}{back} {count}
+## `brc {flip}{back} {count}`
 
 | sub inst | arg0 | arg1    | description                                              | cycles | flag               | reg-io |
 | -------- | ---- | ------- | -------------------------------------------------------- | ------ | ------------------ | ------ |
@@ -209,7 +211,7 @@ Run the sub instruction {ins}
 | bfr      | 10   | {count} | Branch forward {count}+1 bytes when `cf` is **reset**.   | -      | Conditional on`cf` | -      |
 | bbr      | 11   | {count} | Branch backwards {count}+1 bytes when `cf` is **reset**. | -      | Conditional on`cf` | -      |
 
-## mco {co} {co}
+## `mco {co} {co}`
 
 Move the calculate operation into the _co_ register
 

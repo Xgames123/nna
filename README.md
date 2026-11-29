@@ -24,3 +24,7 @@ The assembler can be installed by running `./tools/install.sh`
 ## Hardware
 
 - [tinynna](https://github.com/Xgames123/tt_tinynna) [tinytapeout](https://tinytapeout.com) version of the nna8v3 chip
+
+## Formatting of markdown files in this repo
+
+All markdown files are formatted using prettier

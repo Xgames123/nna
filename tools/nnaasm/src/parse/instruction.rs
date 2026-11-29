@@ -1,14 +1,14 @@
 use libnna::{
+    Isa,
     insargs::{ConstArgDesc, InsArgDesc, InsArgType, InsArgs},
-    isa::{nna8v1::Nna8v1, nna8v2::Nna8v2, Architecture},
-    u4, Isa,
+    isa::{Architecture, nna8v1::Nna8v1, nna8v2::Nna8v2},
 };
 use starryparse::{Parser, Span, Spanned};
 
 use crate::parse::{
-    error::{ParseError, Result},
+    error::{ParseError, ParseResult, Result},
     token::Token,
-    utils::{text_token, AsSpanned, SpanTracker},
+    utils::{AsSpanned, ParserExt, SpannedParseResult},
     value::{RefType, ValueToken, ValueToken2, ValueToken4},
 };
 
@@ -43,38 +43,47 @@ impl InstructionToken {
 
     pub fn parse_with_arch<'c, ISA: Isa + Into<u8>>(
         parser: &mut Parser<'c>,
-    ) -> Result<Option<Spanned<Self>>> {
-        let Some(token) = text_token(parser) else {
-            return Ok(None);
-        };
-        let ins = Spanned::new(
-            ISA::try_from_str(token.str())
-                .ok_or(ParseError::UnknownInstruction.spanned(token.span()))?,
-            token.span(),
-        );
-        Ok(match ins.inner.args() {
-            InsArgs::Big(a) => {
-                let ins_arg = Self::parse_insarg(ins.clone(), a.0, true, parser)?;
-                Some(
-                    match ins_arg.inner {
-                        InstructionToken::Full(v) => InstructionToken::Full(ins.inner.into() | v),
-                        InstructionToken::LabelRef(v, name, ty) => {
-                            InstructionToken::LabelRef(ins.inner.into() | v, name, ty)
-                        }
-                    }
-                    .spanned(ins_arg.span),
-                )
-            }
-            InsArgs::Dual(a, b) => {
-                let a = Self::parse_insarg(ins.clone(), a, false, parser)?;
-                let b = Self::parse_insarg(ins.clone(), b, false, parser)?;
+    ) -> ParseResult<Spanned<Self>> {
+        parser
+            .track_span(|parser| {
+                parser.sandbox_result(|parser| {
+                    let token = match Token::parse(parser)? {
+                        Some(Spanned {
+                            span,
+                            inner: Token::Ident(ins),
+                        }) => ins.spanned(span),
+                        _ => return Ok(None),
+                    };
 
-                Some(
-                    InstructionToken::Full(ins.inner.into() | a.inner.full() << 2 | b.inner.full())
-                        .spanned((ins.span.start()..b.span.end()).into()),
-                )
-            }
-        })
+                    let ins = Spanned::new(
+                        ISA::try_from_str(token.inner)
+                            .ok_or(ParseError::UnknownInstruction.spanned(token.span))?,
+                        token.span,
+                    );
+                    Ok(match ins.inner.args() {
+                        InsArgs::Big(a) => {
+                            let ins_arg = Self::parse_insarg(ins.clone(), a.0, true, parser)?;
+                            Some(match ins_arg.inner {
+                                InstructionToken::Full(v) => {
+                                    InstructionToken::Full(ins.inner.into() | v)
+                                }
+                                InstructionToken::LabelRef(v, name, ty) => {
+                                    InstructionToken::LabelRef(ins.inner.into() | v, name, ty)
+                                }
+                            })
+                        }
+                        InsArgs::Dual(a, b) => {
+                            let a = Self::parse_insarg(ins.clone(), a, false, parser)?;
+                            let b = Self::parse_insarg(ins.clone(), b, false, parser)?;
+
+                            Some(InstructionToken::Full(
+                                ins.inner.into() | a.inner.full() << 2 | b.inner.full(),
+                            ))
+                        }
+                    })
+                })
+            })
+            .transpose_parse_result()
     }
 
     fn parse_insarg<'c, ISA: Isa>(

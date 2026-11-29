@@ -1,4 +1,4 @@
-use starryparse::{parse_any, Parser, Span, Spanned};
+use starryparse::{Parser, Span, Spanned, parse_any};
 
 use crate::parse::{
     error::{ParseError, Result},
@@ -91,14 +91,16 @@ pub fn parse_literal_str<'c>(parser: &mut Parser<'c>) -> Result<Option<Spanned<T
             ParseError::ExpectedStringEnd.spanned(str.map(|s| s.span()).unwrap_or(parser.span()))
         );
     };
-    Ok(Some(Token::String(str.str()).spanned(str.span())))
+
+    let expanded_span = Span::from(str.span().start() - 1..str.span().end() + 1);
+    Ok(Some(Token::String(str.str()).spanned(expanded_span)))
 }
 
 #[cfg(test)]
 mod test {
     use starryparse::{Parser, Span, Spanned};
 
-    use crate::parse::token::{literals::parse_literal_str, Token};
+    use crate::parse::token::{Token, literals::parse_literal_str};
 
     #[test]
     fn parse_string() {
@@ -107,7 +109,7 @@ mod test {
             parse_literal_str(&mut parser),
             Ok(Some(Spanned::new(
                 Token::String("hello world"),
-                Span::from(1..12)
+                Span::from(0..13)
             )))
         );
     }

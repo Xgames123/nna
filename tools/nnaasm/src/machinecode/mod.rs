@@ -11,12 +11,12 @@ use starryparse::{Span, Spanned};
 use crate::{
     machinecode::{
         error::MachineCodeError,
-        labels::{resolve_label, resolve_labels, LabelRef},
-        memory::{alloc_bank, Bank},
+        labels::{LabelRef, resolve_label, resolve_labels},
+        memory::{Bank, alloc_bank},
         org_builder::OrgBuilder,
     },
     parse::{
-        instruction::InstructionToken, item::Item, source_code::SourceCode, utils::AsSpanned,
+        instruction::InstructionToken, item::Item, source_code::CodeModule, utils::AsSpanned,
         value::ValueToken8,
     },
 };
@@ -31,7 +31,7 @@ fn check_reachable(end: Spanned<u8>, start: u8) -> Result<(), Spanned<MachineCod
     }
 }
 
-pub fn generate(source: SourceCode) -> Result<Vec<Bank>, Spanned<MachineCodeError>> {
+pub fn generate(source: CodeModule) -> Result<Vec<Bank>, Spanned<MachineCodeError>> {
     let mut mem = Vec::new();
     let mut label_refs = Vec::new();
     let mut reachable_checks = Vec::new();
