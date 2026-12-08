@@ -45,7 +45,7 @@ Includes the specified file as bytes.
 
 Throws an error when a branch instruction can not jump from the location of the directive to the specified address.
 
-(useful mostly for nna8v2 and nna8v3)
+(useful mostly for nna8v2)
 
 ```asm
 
@@ -96,7 +96,7 @@ Example
 ```asm
 label_name:
 ; some instructions
-jr label_name ; NOTE: no & is required here because & gives the byte address of the label.
+$jr label_name ; NOTE: no & is required here because & gives the byte address of the label.
 ```
 
 # Example programs

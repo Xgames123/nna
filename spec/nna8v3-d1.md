@@ -1,4 +1,6 @@
-# nna8v3
+# nna8v3 (design 1)
+
+(note: this isa will be superseded by the full nna8v3 when finished)
 
 An 8 bit general purpose processor optimized for area and for tapeout at [tinytapeout](https://tinytapeout.com).
 
@@ -23,7 +25,7 @@ All banks are executable. Switching the executing bank can be done using the mpb
 | addr           | size     | function         |
 | -------------- | -------- | ---------------- |
 | ..0x7FFF       | (0x8000) | Flash (readonly) |
-| 0x8000..0x800F | (0x16)   | Internal RAM     |
+| 0x8000..0x800F | (0x16)   | On chip RAM      |
 | 0x8010..0xFEFF | (0xEF)   | RAM              |
 | 0xFF00..0xFFFF | (0xFF)   | IO bank          |
 
@@ -152,24 +154,24 @@ Instructions are mostly identical to [nna8v2](./nna8v2.md). Only changes related
 Instructions are 1 byte where the first 4 bits are the opcode followed by 2 arguments each 2 bits.
 Parameters that take a register are noted using: [description].
 
-| name | opcode |  arg0   |   arg1   | description                                                                      | cycles | flag                              | reg-io      |
-| ---- | ------ | :-----: | :------: | -------------------------------------------------------------------------------- | ------ | --------------------------------- | ----------- |
-| sin  | 0x0    |  {ins}  |  {ins}   | Executes the sub instruction {ins}.                                              | 1-2    | -                                 | w(dp) w(db) |
-| eq   | 0x1    |   [a]   |   [b]    | Sets the `flag` to the result of ([a] == [b]).                                   | -      | `cf` equal                        | r           |
-| gt   | 0x2    |   [a]   |   [b]    | Sets the `flag` to the result of ([a] > [b]).                                    | -      | `cf` greater than                 | r           |
-| brc  | 0x3    |  {ins}  | {count}  | Branch relative {count} bytes conditionally based on {ins}.                      | -      | Conditional on `cf`               | -           |
-| jf   | 0x4    | {count} | {count}  | Jump forward {count}+1 bytes                                                     | -      | -                                 | -           |
-| jb   | 0x5    | {count} | {count}  | Jump backwards {count}+1 bytes.                                                  | 2      | -                                 | -           |
-| mco  | 0x6    |  {co}   |   {co}   | Loads the immediate {co} into the _co_ register                                  | -      | -                                 | w(co)       |
-| mwr  | 0x7    |  [reg]  |  [addr]  | Writes [reg] to memory at [addr].                                                | 2      | -                                 | r           |
-| mrd  | 0x8    |  [reg]  |  [addr]  | Reads the value at memory address [addr] into [reg].                             | 2      | -                                 | w           |
-| lil  | 0x9    | {value} | {value}  | Loads the immediate {value} into the low part of r0.                             | -      | -                                 | w           |
-| lih  | 0xA    | {value} | {value}  | Loads the immediate {value} into the high part of r0.                            | -      | -                                 | w           |
-| mov  | 0xB    | [dest]  | [source] | Copies (moves) the value from [source] into [dest].                              | -      | -                                 | rw          |
-| cal  | 0xC    |   [a]   |   [b]    | Executes the math operation in _co_ on [a] and [b] and stores the result in [a]. | -      | Conditional on `cf`/`cf` overflow | rw r(co)    |
-| xor  | 0xD    |   [a]   |   [b]    | xor's [a] and [b] and stores the result in [a].                                  | -      | -                                 | rw          |
-| inc  | 0xE    |  [reg]  | {amount} | Increment [reg] by {amount}+1                                                    | -      | `cf` overflow                     | rw          |
-| dec  | 0xF    |  [reg]  | {amount} | Decrement [reg] by {amount}+1                                                    | -      | `cf` overflow                     | rw          |
+| mnemonic | opcode |  arg0   |   arg1   | description                                                                      | cycles | flag                              | reg-io      |
+| -------- | ------ | :-----: | :------: | -------------------------------------------------------------------------------- | ------ | --------------------------------- | ----------- |
+| sin      | 0x0    |  {ins}  |  {ins}   | Executes the sub instruction {ins}.                                              | 1-2    | -                                 | w(dp) w(db) |
+| eq       | 0x1    |   [a]   |   [b]    | Sets the `flag` to the result of ([a] == [b]).                                   | -      | `cf` equal                        | r           |
+| gt       | 0x2    |   [a]   |   [b]    | Sets the `flag` to the result of ([a] > [b]).                                    | -      | `cf` greater than                 | r           |
+| brc      | 0x3    |  {ins}  | {count}  | Branch relative {count} bytes conditionally based on {ins}.                      | -      | Conditional on `cf`               | -           |
+| jf       | 0x4    | {count} | {count}  | Jump forward {count}+1 bytes                                                     | -      | -                                 | -           |
+| jb       | 0x5    | {count} | {count}  | Jump backwards {count}+1 bytes.                                                  | 2      | -                                 | -           |
+| mco      | 0x6    |  {co}   |   {co}   | Loads the immediate {co} into the _co_ register                                  | -      | -                                 | w(co)       |
+| mwr      | 0x7    |  [reg]  |  [addr]  | Writes [reg] to memory at [addr].                                                | 2      | -                                 | r           |
+| mrd      | 0x8    |  [reg]  |  [addr]  | Reads the value at memory address [addr] into [reg].                             | 2      | -                                 | w           |
+| lil      | 0x9    | {value} | {value}  | Loads the immediate {value} into the low part of r0.                             | -      | -                                 | w           |
+| lih      | 0xA    | {value} | {value}  | Loads the immediate {value} into the high part of r0.                            | -      | -                                 | w           |
+| mov      | 0xB    | [dest]  | [source] | Copies (moves) the value from [source] into [dest].                              | -      | -                                 | rw          |
+| cal      | 0xC    |   [a]   |   [b]    | Executes the math operation in _co_ on [a] and [b] and stores the result in [a]. | -      | Conditional on `cf`/`cf` overflow | rw r(co)    |
+| xor      | 0xD    |   [a]   |   [b]    | xor's [a] and [b] and stores the result in [a].                                  | -      | -                                 | rw          |
+| inc      | 0xE    |  [reg]  | {amount} | Increment [reg] by {amount}+1                                                    | -      | `cf` overflow                     | rw          |
+| dec      | 0xF    |  [reg]  | {amount} | Decrement [reg] by {amount}+1                                                    | -      | `cf` overflow                     | rw          |
 
 > [!NOTE]
 > A '-' in the cycles column means 1 cycle and is done for readability
@@ -183,10 +185,23 @@ These instructions will be converted to a real instruction by the assembler
 
 | name | conversion                                     |
 | ---- | ---------------------------------------------- |
-| .jr  | `jf` or `jb`depending on the label argument    |
-| .brs | `bfs` or `bbs` depending on the label argument |
-| .brr | `bfr` or `bbr` depending on the label argument |
-| .clf | `nop`                                          |
+| $jr  | `jf` or `jb`depending on the label argument    |
+| $brs | `bfs` or `bbs` depending on the label argument |
+| $brr | `bfr` or `bbr` depending on the label argument |
+| $clf | `nop`                                          |
+
+## Relative jump instructions
+
+jf, jb
+
+`⁷010⁵ ⁴dir⁴ ³dist⁰`
+
+```
+dir=0: jf, jump dist forward relative to pc
+dir=1: jb, jump dist backwards relative to pc
+
+dist: 4 bit unsigned integer representing how far to jump
+```
 
 ## `sin {ins} {ins}`
 
@@ -196,7 +211,7 @@ Run the sub instruction {ins}
 | -------- | ------ | ---- | -------------------------------------------------------------------------------------------------- | ------ | ---- | ------- |
 | nop      | 00     | 00   | Does nothing.                                                                                      | -      | -    | -       |
 | brk      | 01     | 00   | Jump to the interrupt handler. and break the debugger in a simulator. [see interrupt](#Interrupts) | -      | -    | -       |
-| ric      | 10     | 00   | Reset the instruction cache. Filling it with the next instructions until full                      | -      | -    | -       |
+| -        | 10     | 00   |                                                                                                    | -      | -    | -       |
 | rfi      | 11     | 00   | Return from interrupt [see interrupts](#Interrupts)                                                | -      | -    | -       |
 | jmp      | [reg]  | 01   | Do a long jump to [addr]                                                                           | 2      | -    | -       |
 | mpb      | [bank] | 10   | Move [bank] into the _pb_ register and reset _pc_ to zero                                          | -      | -    | r w(pb) |
@@ -215,7 +230,7 @@ Run the sub instruction {ins}
 
 Move the calculate operation into the _co_ register
 
-The instructions div and mod have been removed and Everything have been reordered and adc and auc have been added.
+The instructions div and mod have been removed and everything has been reordered and adc and auc have been added.
 
 | op  | arg0 | arg1 | description                         |
 | --- | ---- | ---- | ----------------------------------- |
