@@ -159,7 +159,9 @@ Move the calculate operation into the _co_ register
 | ?   | 11   | 10   |                                 |
 | ?   | 11   | 11   |                                 |
 
-# PS/2 port flags (only on nna8v2p)
+# Peripherals
+
+## PS/2 port flags (only on nna8v2p)
 
 The _pf_ register controls the two ps/2 ports
 
@@ -178,7 +180,7 @@ The _pf_ register controls the two ps/2 ports
 > Reading a 1 from the ready flag indicates the port has fully received the data.
 > writing a 0 to the ready flag starts receiving the next byte from the port
 
-# Video modes (only on nna8v2v)
+## Video modes (only on nna8v2v)
 
 The current video mode is stored in the _vm_ register.
 
