@@ -31,7 +31,7 @@ loop:
 eq r1 r2
 jrs end ; if a == b exit loop
 gt r1 r2 ; a > b
-$jfs a_greater
+$jrs a_greater
 
 b_greater:
 cal r2 r1 sub ; b -= a
@@ -44,6 +44,7 @@ cal r1 r2 sub ; a -= b
 
 clf
 $jrn loop ; continue the loop
+
 end:
 
 ; write the answer to memory
@@ -53,7 +54,8 @@ mwr r1 r0
 
 ; busy wait and break the debugger
 brk
-$jr end
+clf
+$jrn end
 
 
 .bank 0x80  ; on chip ram
